@@ -310,7 +310,8 @@ class HeaderSelector:
             "Width (mm)",
             "Metal loss anomaly dimension classification",
             "ERF",
-            "Comments"
+            "Comments",
+            "Association"
         ]
 
     def get_sheet_specific_headers(self, sheet_name):
