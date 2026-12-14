@@ -139,17 +139,19 @@ def set_specific_headers(df, sheetname):
     """Set column headers from the first and second rows of the sheet."""
     df = df.copy()
     
-    # Extract the first two rows which may contain header information
-    first_row   = df.iloc[0].ffill().tolist()
-    second_row  = df.iloc[1].ffill().tolist()
+    # Extract the first two rows which may contain header information.
+    # No forward-fill: a header merged down over rows 1-2 has an empty row-2 cell,
+    # and must use its own row-1 name (same rule as the UI's header reading).
+    first_row   = df.iloc[0].fillna("").tolist()
+    second_row  = df.iloc[1].fillna("").tolist()
 
     # Combine the rows to create the headers
     headers = []
     for i in range(len(second_row)):
-        if pd.notna(second_row[i]) and second_row[i].strip() != '':
-            headers.append(second_row[i].strip())
-        elif pd.notna(first_row[i]) and first_row[i].strip() != '':
-            headers.append(first_row[i].strip())
+        if str(second_row[i]).strip() != '':
+            headers.append(str(second_row[i]).strip())
+        elif str(first_row[i]).strip() != '':
+            headers.append(str(first_row[i]).strip())
         else:
             headers.append(f"Unnamed_{i}")  # Assign a placeholder for truly empty headers
 
