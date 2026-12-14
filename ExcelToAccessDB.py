@@ -424,7 +424,8 @@ def convert_data_types(df):
         df["Log distance (m)"] = pd.to_numeric(df["Log distance (m)"], errors='coerce').round(3)
     
     # List of columns to process for three decimal places
-    columns_three_decimal = ["Altitude (m)", "Joint / component length (m)", "Abs. Dist. to upstream weld (m)", "Remaining thickness (mm)"]
+    columns_three_decimal = ["Altitude (m)", "Joint / component length (m)", "Abs. Dist. to upstream weld (m)", "Remaining thickness (mm)",
+                             "Abs. Dist. to upstream weld_Deepest point [m]"]
     
     for col in columns_three_decimal:
         if col in df.columns:

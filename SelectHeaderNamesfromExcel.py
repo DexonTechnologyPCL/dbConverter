@@ -311,6 +311,8 @@ class HeaderSelector:
             "Metal loss anomaly dimension classification",
             "ERF",
             "Comments",
+            "Abs. Dist. to upstream weld_Deepest point [m]",
+            "Clock position seam / anomaly_Deepest point",
             "Association"
         ]
 
