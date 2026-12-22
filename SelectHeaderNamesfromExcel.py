@@ -330,8 +330,6 @@ class HeaderSelector:
                 "Clock position seam / anomaly",
                 "Surface location",
                 "Remaining thickness (in)",
-                "Max. depth (in)",
-                "Max. depth (%)",
                 "Max. Height (in)",
                 "Max. Height (%)",
                 "Length (in)",
@@ -768,74 +766,19 @@ class HeaderSelector:
         if "List of Nominal Wall Thickness" in sheet_name:
             return headers
 
-        use_imperial = self.use_imperial_units.get()        # Check unit system first
-        
-        if not use_imperial:
-            # SI Units: Always show Max. depth columns
-            filtered_headers = []
-            max_headers_found = []
-       
-            for header in headers:
-                if not any(max_pattern in header.lower() for max_pattern in ['max. height', 'max. depth']):
-                    filtered_headers.append(header)
-                else:
-                    if 'max. depth' in header.lower():
-                        filtered_headers.append(header)
-   
-            return filtered_headers
-        
-        else:
-            # Imperial Units: Use feature type analysis to determine which Max columns to show
-            if "List of Pipe Tally" in sheet_name:
-                feature_analysis = self.analyze_feature_types_in_sheet(sheet_name)  # Analyze Feature types in Pipe Tally sheet
-                if feature_analysis:
-                    self.pipe_tally_feature_analysis = feature_analysis             # Store the analysis result for use in other sheets
-            else:
-                # Use stored analysis from Pipe Tally if available
-                if hasattr(self, 'pipe_tally_feature_analysis') and self.pipe_tally_feature_analysis:
-                    feature_analysis = self.pipe_tally_feature_analysis
-                else:
-                    # Fallback: analyze current sheet if no Pipe Tally analysis available
-                    feature_analysis = self.analyze_feature_types_in_sheet(sheet_name)
-            
-            if feature_analysis:
-                # Filter Max columns based on detected feature Identification
-                filtered_headers = []
-                max_headers_found = []
-                
-                for header in headers:
-                    # Always include non-Max columns
-                    if not any(max_pattern in header.lower() for max_pattern in ['max. height', 'max. depth']):
-                        filtered_headers.append(header)
-                    else:
-                        # max_headers_found.append(header)
-                        if 'max. height' in header.lower():
-                            if feature_analysis['show_max_height']:
-                                filtered_headers.append(header)
-                        elif 'max. depth' in header.lower():
-                            if feature_analysis['show_max_depth']:
-                                filtered_headers.append(header)
+        # Always show the Max columns of the unit system, whatever the feature types:
+        # SI -> Max. depth (mm) / (%), Imperial -> Max. Height (in) / (%)
+        keep_pattern = 'max. height' if self.use_imperial_units.get() else 'max. depth'
 
-                # Force show only one type if both are detected
-                if feature_analysis['show_max_height'] and feature_analysis['show_max_depth']:
-                    # Remove Max. depth columns from filtered_headers
-                    filtered_headers = [h for h in filtered_headers if 'max. depth' not in h.lower()]
-                
-                return filtered_headers
-            else:
-                # Fallback: If feature analysis fails, show Max. Height columns by default
-                filtered_headers = []
-                # max_headers_found = []
+        filtered_headers = []
+        for header in headers:
+            header_lower = header.lower()
+            if not any(max_pattern in header_lower for max_pattern in ['max. height', 'max. depth']):
+                filtered_headers.append(header)
+            elif keep_pattern in header_lower:
+                filtered_headers.append(header)
 
-                for header in headers:
-                    if not any(max_pattern in header.lower() for max_pattern in ['max. height', 'max. depth']):
-                        filtered_headers.append(header)
-                    else:
-                        # In fallback mode, show Max. Height columns if they exist
-                        if 'max. height' in header.lower():
-                            filtered_headers.append(header)
-
-                return filtered_headers
+        return filtered_headers
 
     def update_standard_tree(self):
         """Update standard tree according to current mapping"""
