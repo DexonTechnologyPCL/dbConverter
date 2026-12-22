@@ -985,14 +985,15 @@ class HeaderSelector:
         return intersection / union if union > 0 else 0
 
     def generate_mapping_file_path(self):
-        """Generate mapping file path based on Excel file"""
+        """Mapping file path: <excel dir>\\<excel name>_workspace\\<excel name>.~p~,
+        the same parameter file the DB viewer uses for <excel name>.accdb"""
         if not self.excel_file:
             return ""
-        
+
         excel_dir  = os.path.dirname(self.excel_file)
         excel_name = os.path.splitext(os.path.basename(self.excel_file))[0]
         mapping_filename = f"{excel_name}.~p~"
-        return os.path.join(excel_dir, mapping_filename)
+        return os.path.join(excel_dir, f"{excel_name}_workspace", mapping_filename)
 
     def save_mapping_to_file(self):
         """Save current mappings to INI file"""
@@ -1002,10 +1003,18 @@ class HeaderSelector:
                 self.save_current_sheet_mapping()
             
             mapping_file = self.generate_mapping_file_path()
+            os.makedirs(os.path.dirname(mapping_file), exist_ok=True)
 
-            # Create ConfigParser object
+            # The DB viewer keeps its own sections in this file: read it first, keep key case
+            # (the viewer's keys are case-sensitive) and replace only the converter's sections
             config = configparser.ConfigParser(interpolation=None)
-            
+            config.optionxform = str
+            if os.path.exists(mapping_file):
+                config.read(mapping_file, encoding='utf-8')
+            for section_name in config.sections():
+                if section_name == 'GENERAL' or section_name.startswith(('MAPPING_', 'SELECTED_', 'SHEETDATA_')):
+                    config.remove_section(section_name)
+
             # Analyze Feature types to determine which type is present
             feature_mapping_type = "NONE"
             if self.all_sheets_data:
@@ -1027,8 +1036,8 @@ class HeaderSelector:
                 'created_date': datetime.now().strftime("%Y-%m-%d"), 
                 'total_sheets': str(len(self.all_sheets_data)),
                 'configured_sheets': str(len(self.sheet_mappings)),
-                'Unit System': "Imperial" if self.use_imperial_units.get() else "SI",
-                'Feature Iden Mapping': feature_mapping_type
+                'unit system': "Imperial" if self.use_imperial_units.get() else "SI",
+                'feature iden mapping': feature_mapping_type
             }
        
             # Save to file
@@ -1039,7 +1048,7 @@ class HeaderSelector:
                 for standard_header, mapped_excel in mappings.items():
                     # Convert None values to empty strings for INI
                     value = mapped_excel if mapped_excel is not None else ""
-                    config[section_name][standard_header] = value
+                    config[section_name][standard_header.lower()] = value  # lower case as before (no optionxform)
 
             # Save selected headers
             for sheet_name, headers in self.sheet_selected_headers.items():
@@ -1061,7 +1070,12 @@ class HeaderSelector:
             # Write to INI file
             with open(mapping_file, 'w', encoding='utf-8') as f:
                 config.write(f)
-            
+
+            # Remove the old mapping file next to the Excel file so there is only one parameter file
+            legacy_file = os.path.splitext(self.excel_file)[0] + ".~p~"
+            if os.path.exists(legacy_file):
+                os.remove(legacy_file)
+
             self.mapping_file_path = mapping_file
             self.update_mapping_status(f"💾 Saved: {os.path.basename(mapping_file)}", "green")
 
@@ -1084,8 +1098,9 @@ class HeaderSelector:
             
             # Load data from file
             config = configparser.ConfigParser(interpolation=None)
+            config.optionxform = str
             config.read(mapping_file, encoding='utf-8')
-            
+
             # Validate data
             if 'GENERAL' not in config:
                 return False, "Invalid mapping file format - missing GENERAL section"
@@ -1095,7 +1110,7 @@ class HeaderSelector:
             current_excel = os.path.basename(self.excel_file)
 
             # Load Unit System from saved configuration
-            saved_unit_system = config['GENERAL'].get('Unit System', 'SI')
+            saved_unit_system = config['GENERAL'].get('unit system', 'SI')
             if saved_unit_system == 'Imperial':
                 self.use_imperial_units.set(True)
                 self.unit_status_label.config(text="📏 Imperial Units selected", foreground="green")
@@ -1173,6 +1188,11 @@ class HeaderSelector:
     def auto_load_mapping_if_exists(self):
         """Automatically load mapping file if it exists"""
         mapping_file = self.generate_mapping_file_path()
+        # Old location next to the Excel file wins while it exists: the viewer may already have made a
+        # _workspace file without mappings. The next save moves it into _workspace and removes it.
+        legacy_file = os.path.splitext(self.excel_file)[0] + ".~p~"
+        if os.path.exists(legacy_file):
+            mapping_file = legacy_file
         if os.path.exists(mapping_file):
             success, message = self.load_mapping_from_file(mapping_file)
             if success:
@@ -1548,8 +1568,8 @@ You can switch between sheets to see the saved configurations.
     - Supported columns: distance, altitude, diameter, thickness, velocity
     
     💾 Auto Mapping Files:
-    - Auto-saved as: MappingHeader_[ExcelFileName].~p~
-    - Stored in the same directory as Excel file
+    - Auto-saved as: [ExcelFileName]_workspace\[ExcelFileName].~p~ (shared with the DB viewer)
+    - Stored in the _workspace folder next to the Excel file
     - Auto-loaded when opening the same Excel file again
     - Contains all sheet configurations and mappings
     """
